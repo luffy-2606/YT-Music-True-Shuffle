@@ -53,16 +53,6 @@ Contributions are welcome. If you find a bug or have a feature request, please o
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
-## Star History
-
-<a href="https://www.star-history.com/?repos=luffy-2606%2FYT-Music-Playlist-Shuffle&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=luffy-2606/YT-Music-Playlist-Shuffle&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=luffy-2606/YT-Music-Playlist-Shuffle&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=luffy-2606/YT-Music-Playlist-Shuffle&type=date&legend=top-left" />
- </picture>
-</a>
-
 ## License
 
 GPL-3.0 -- see [LICENSE](LICENSE)
