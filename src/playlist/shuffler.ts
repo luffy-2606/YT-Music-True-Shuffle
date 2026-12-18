@@ -94,8 +94,8 @@ export class PlaylistShuffler {
     for (let i = n - 1; i >= 1; i--) {
       actions.push({
         action: 'ACTION_MOVE_VIDEO_BEFORE',
-        setVideoId: desiredOrder[i - 1].setVideoId!,
-        movedSetVideoIdSuccessor: desiredOrder[i].setVideoId!,
+        setVideoId: desiredOrder[i - 1]!.setVideoId!,
+        movedSetVideoIdSuccessor: desiredOrder[i]!.setVideoId!,
       });
     }
 
@@ -108,9 +108,9 @@ export class PlaylistShuffler {
     for (let bi = 0; bi < batches.length; bi++) {
       this.checkAbort(signal);
 
-      await apiClient.editPlaylist(playlistId, batches[bi]);
+      await apiClient.editPlaylist(playlistId, batches[bi]!);
 
-      completedMoves += batches[bi].length;
+      completedMoves += batches[bi]!.length;
 
       this.onProgress?.({
         completedMoves,

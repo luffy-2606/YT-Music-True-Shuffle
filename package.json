@@ -1,7 +1,7 @@
 {
-  "name": "yt-music-true-shuffle",
-  "version": "1.19.0",
-  "description": "Chrome extension that permanently shuffles YouTube Music playlist order",
+  "name": "yt-music-playlist-tools",
+  "version": "1.20.0",
+  "description": "Chrome extension for YouTube Music playlists: true shuffle + find & remove duplicate tracks",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

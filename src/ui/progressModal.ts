@@ -30,7 +30,7 @@ export class ProgressModal {
   }
 
   // Lifecycle
-  show(title: string): void {
+  show(title: string, subtitle = 'YouTube Music Permanently Shuffle'): void {
     this.overlay?.remove();
     this._cancelled = false;
     this.abortController = new AbortController();
@@ -39,18 +39,18 @@ export class ProgressModal {
     overlay.className = 'ytms-overlay';
     overlay.id = 'ytms-progress-overlay';
     overlay.innerHTML = `
-      <div class="ytms-modal" role="dialog" aria-modal="true" aria-label="${title}">
+      <div class="ytms-modal" role="dialog" aria-modal="true" aria-label="${this.esc(title)}">
         <div class="ytms-modal-head">
           <div class="ytms-modal-icon-wrap">
-            <img 
-              src="${chrome.runtime.getURL('icons/icon128.png')}" 
-              alt="True Shuffle Logo" 
-              class="ytms-modal-logo" 
+            <img
+              src="${chrome.runtime.getURL('icons/icon128.png')}"
+              alt="YT Music Playlist Tools Logo"
+              class="ytms-modal-logo"
             />
           </div>
           <div>
-            <div class="ytms-modal-title">${title}</div>
-            <div class="ytms-modal-sub">YouTube Music Permanently Shuffle</div>
+            <div class="ytms-modal-title">${this.esc(title)}</div>
+            <div class="ytms-modal-sub">${this.esc(subtitle)}</div>
           </div>
         </div>
         <div class="ytms-modal-body">
@@ -104,6 +104,7 @@ export class ProgressModal {
   showSuccess(
     message: string,
     opts: {
+      title?: string;
       onClose?: () => void;
       onRestore?: (() => void) | null;
     } = {}
@@ -111,7 +112,7 @@ export class ProgressModal {
     this.replaceBody(`
       <div class="ytms-result">
         <div class="ytms-result-icon ytms-success">${ICONS.check}</div>
-        <div class="ytms-result-title">Shuffle complete!</div>
+        <div class="ytms-result-title">${this.esc(opts.title ?? 'Shuffle complete!')}</div>
         <div class="ytms-result-msg">${this.esc(message)}</div>
       </div>
     `);
@@ -134,11 +135,17 @@ export class ProgressModal {
     }
   }
 
-  showError(message: string, onClose?: () => void): void {
+  showError(
+    message: string,
+    opts: {
+      title?: string;
+      onClose?: () => void;
+    } = {}
+  ): void {
     this.replaceBody(`
       <div class="ytms-result">
         <div class="ytms-result-icon ytms-error">${ICONS.error}</div>
-        <div class="ytms-result-title">Shuffle failed</div>
+        <div class="ytms-result-title">${this.esc(opts.title ?? 'Shuffle failed')}</div>
         <div class="ytms-result-msg">${this.esc(message)}</div>
       </div>
     `);
@@ -149,7 +156,7 @@ export class ProgressModal {
 
     this.overlay?.querySelector('#ytms-close-btn')?.addEventListener('click', () => {
       this.hide();
-      onClose?.();
+      opts.onClose?.();
     });
   }
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "YT Music True Shuffle",
-  "version": "1.19.0",
-  "description": "Permanently reorder YouTube Music playlists using a true Fisher-Yates shuffle. Changes are saved to your playlist, not just playback order.",
+  "name": "YT Music Playlist Tools",
+  "version": "1.20.0",
+  "description": "YouTube Music playlist tools: permanently reorder playlists with a true Fisher-Yates shuffle, and find & remove duplicate tracks (same video added more than once).",
   "permissions": [
     "cookies",
     "storage",
@@ -22,7 +22,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "YT Music True Shuffle",
+    "default_title": "YT Music Playlist Tools",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
