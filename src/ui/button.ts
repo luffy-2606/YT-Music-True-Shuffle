@@ -42,6 +42,11 @@ const SVG_RESTORE = `
   <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
 </svg>`;
 
+const SVG_DUPLICATES = `
+<svg class="ytms-btn-icon" viewBox="0 0 24 24">
+  <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+</svg>`;
+
 const SVG_SPIN = `
 <svg class="ytms-btn-icon ytms-spinning" viewBox="0 0 24 24">
   <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 14.03 20 13.07 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
@@ -49,12 +54,14 @@ const SVG_SPIN = `
 
 export interface ButtonCallbacks {
   onShuffle: () => void;
+  onFindDuplicates: () => void;
   onRestore: () => void;
   hasBackup: () => Promise<boolean>;
 }
 
 export class ButtonInjector {
   private shuffleBtn: HTMLButtonElement | null = null;
+  private dupesBtn: HTMLButtonElement | null = null;
   private restoreBtn: HTMLButtonElement | null = null;
   private reAttachObserver: MutationObserver | null = null;
   private currentPlaylistId: string | null = null;
@@ -105,6 +112,7 @@ export class ButtonInjector {
   destroy(): void {
     document.getElementById(WRAP_ID)?.remove();
     this.shuffleBtn = null;
+    this.dupesBtn = null;
     this.restoreBtn = null;
     this.currentPlaylistId = null;
     this.callbacks = null;
@@ -119,6 +127,15 @@ export class ButtonInjector {
     this.shuffleBtn.innerHTML = loading
       ? `${SVG_SPIN} Shuffling…`
       : `${SVG_SHUFFLE} Permanently Shuffle`;
+  }
+
+  /** Put the Find Duplicates button into loading state. */
+  setDuplicatesLoading(loading: boolean): void {
+    if (!this.dupesBtn) return;
+    this.dupesBtn.disabled = loading;
+    this.dupesBtn.innerHTML = loading
+      ? `${SVG_SPIN} Finding…`
+      : `${SVG_DUPLICATES} Find Duplicates`;
   }
 
   /** Show or hide the Restore button. */
@@ -143,6 +160,15 @@ export class ButtonInjector {
       this.callbacks?.onShuffle();
     });
 
+    const dupes = document.createElement('button');
+    dupes.className = 'ytms-dupe-btn';
+    dupes.innerHTML = `${SVG_DUPLICATES} Find Duplicates`;
+    dupes.title = 'Find and remove duplicate tracks (same video added more than once)';
+    dupes.addEventListener('click', e => {
+      e.stopPropagation();
+      this.callbacks?.onFindDuplicates();
+    });
+
     const restore = document.createElement('button');
     restore.className = 'ytms-restore-btn';
     restore.innerHTML = `${SVG_RESTORE} Restore`;
@@ -154,9 +180,11 @@ export class ButtonInjector {
     });
 
     wrap.appendChild(shuffle);
+    wrap.appendChild(dupes);
     wrap.appendChild(restore);
 
     this.shuffleBtn = shuffle;
+    this.dupesBtn = dupes;
     this.restoreBtn = restore;
 
     return wrap;

@@ -19,7 +19,8 @@ export const EXTENSION_STYLES = `
 }
 
 .ytms-shuffle-btn,
-.ytms-restore-btn {
+.ytms-restore-btn,
+.ytms-dupe-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -58,6 +59,19 @@ export const EXTENSION_STYLES = `
 }
 .ytms-restore-btn:hover  { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.5); }
 .ytms-restore-btn:active { transform: scale(0.96); }
+
+.ytms-dupe-btn {
+  background: transparent;
+  color: rgba(255,255,255,0.75);
+  border: 1.5px solid rgba(255,255,255,0.25);
+}
+.ytms-dupe-btn:hover  { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.5); }
+.ytms-dupe-btn:active { transform: scale(0.96); }
+.ytms-dupe-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
 
 .ytms-btn-icon {
   width: 16px;
@@ -374,5 +388,163 @@ export const EXTENSION_STYLES = `
 @keyframes ytms-toast-out {
   from { transform: translateX(-50%) translateY(0);    opacity: 1; }
   to   { transform: translateX(-50%) translateY(16px); opacity: 0; }
+}
+
+/* ----- Duplicates modal (wide, scrollable list) ----- */
+
+.ytms-modal-wide {
+  width: 560px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 60px);
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+
+.ytms-modal-wide .ytms-modal-head {
+  flex-shrink: 0;
+}
+
+.ytms-modal-wide .ytms-modal-foot {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.ytms-dupe-scroll {
+  overflow-y: auto;
+  max-height: 48vh;
+  margin: 0 -6px 0 0;
+  padding-right: 6px;
+}
+
+.ytms-dupe-scroll::-webkit-scrollbar { width: 8px; }
+.ytms-dupe-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.16);
+  border-radius: 4px;
+}
+.ytms-dupe-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+
+.ytms-dupe-group {
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.ytms-dupe-group:last-child { margin-bottom: 0; }
+
+.ytms-dupe-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.04);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.ytms-dupe-vid {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ytms-dupe-vidid {
+  font-size: 10px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color: rgba(255,255,255,0.38);
+  flex-shrink: 0;
+}
+
+.ytms-dupe-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+.ytms-dupe-entry:first-of-type { border-top: none; }
+
+.ytms-dupe-entry.ytms-dupe-keeper {
+  background: rgba(29,185,84,0.08);
+}
+
+.ytms-dupe-keep-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(29,185,84,0.16);
+  color: #1db954;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.ytms-dupe-keep-badge svg { width: 12px; height: 12px; fill: currentColor; }
+
+.ytms-dupe-dup-badge {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(229,83,60,0.16);
+  color: #ff8a75;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.ytms-dupe-pos {
+  font-size: 11px;
+  color: rgba(255,255,255,0.4);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+  flex-shrink: 0;
+}
+
+.ytms-dupe-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ytms-dupe-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ytms-dupe-artist {
+  font-size: 11.5px;
+  color: rgba(255,255,255,0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ytms-dupe-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ytms-dupe-check {
+  width: 17px;
+  height: 17px;
+  accent-color: #f03;
+  cursor: pointer;
+  margin: 0;
 }
 `;

@@ -25,7 +25,7 @@ async function init(): Promise<void> {
         <div class="icon">
           <img src="YT-Music-Logo.png" alt="YT Music Logo" class="empty-state-logo" />
         </div>
-        <p>Open a YouTube Music playlist to use True Shuffle.</p>
+        <p>Open a YouTube Music playlist to use the tools.</p>
       </div>`;
     return;
   }
@@ -63,6 +63,10 @@ async function init(): Promise<void> {
         Connecting to page...
       </button>
 
+      <button id="dupes-btn" class="btn-secondary" disabled>
+        Connecting to page...
+      </button>
+
       ${backup
         ? `<button id="restore-btn" class="btn-secondary" disabled>
              Connecting to page...
@@ -74,6 +78,7 @@ async function init(): Promise<void> {
       <div class="divider"></div>
       <div class="hint">
         Shuffle permanently reorders your playlist.<br>
+        Find Duplicates locates tracks added more than once (same video ID).<br>
         A backup is saved (in your local storage) automatically before any changes.
       </div>
     </div>
@@ -81,6 +86,7 @@ async function init(): Promise<void> {
 
   // Connection Handshake Status
   const shuffleBtn = document.getElementById('shuffle-btn') as HTMLButtonElement;
+  const dupesBtn = document.getElementById('dupes-btn') as HTMLButtonElement;
   const restoreBtn = document.getElementById('restore-btn') as HTMLButtonElement | null;
 
   let contentScriptReady = false;
@@ -106,10 +112,14 @@ async function init(): Promise<void> {
   // SAFE ACTIVATION GUARD
   if (contentScriptReady) {
     if (isWorking) {
-      // The app is currently shuffling or restoring
+      // The app is currently shuffling, deduplicating or restoring
       if (shuffleBtn) {
         shuffleBtn.disabled = true;
         shuffleBtn.textContent = 'Working...';
+      }
+      if (dupesBtn) {
+        dupesBtn.disabled = true;
+        dupesBtn.textContent = 'Working...';
       }
       if (restoreBtn) {
         restoreBtn.disabled = true;
@@ -121,6 +131,10 @@ async function init(): Promise<void> {
         shuffleBtn.disabled = false;
         shuffleBtn.textContent = 'Permanently Shuffle';
       }
+      if (dupesBtn) {
+        dupesBtn.disabled = false;
+        dupesBtn.textContent = 'Find Duplicates';
+      }
       if (restoreBtn) {
         restoreBtn.disabled = false;
         restoreBtn.innerHTML = '<span class="btn-icon">↩</span> Restore original order';
@@ -128,6 +142,7 @@ async function init(): Promise<void> {
     }
   } else {
     if (shuffleBtn) shuffleBtn.textContent = 'Connection failed!';
+    if (dupesBtn) dupesBtn.textContent = 'Connection failed!';
     if (restoreBtn) restoreBtn.textContent = 'Connection failed!';
     showError('Extension connection timed out. Please refresh your YouTube Music page.');
   }
@@ -145,6 +160,23 @@ async function init(): Promise<void> {
     } catch {
       btn.disabled    = false;
       btn.innerHTML   = 'Permanently Shuffle';
+      showError('Could not reach the page. Make sure the playlist is fully loaded and try again.');
+    }
+  });
+
+  // Find Duplicates button
+  document.getElementById('dupes-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('dupes-btn') as HTMLButtonElement;
+    btn.disabled    = true;
+    btn.textContent = 'Starting...';
+
+    try {
+      await chrome.tabs.sendMessage(tab.id!, { type: 'YTMS_FIND_DUPES' });
+      await chrome.tabs.update(tab.id!, { active: true });
+      window.close();
+    } catch {
+      btn.disabled    = false;
+      btn.textContent = 'Find Duplicates';
       showError('Could not reach the page. Make sure the playlist is fully loaded and try again.');
     }
   });

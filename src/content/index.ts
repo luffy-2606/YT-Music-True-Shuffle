@@ -1,13 +1,16 @@
 /*
- * Content script entry point for YT Music True Shuffle.
+ * Content script entry point for YT Music Playlist Tools.
  *
  * Responsibilities:
  *  1. Detect playlist pages
- *  2. Inject "True Shuffle" + "Restore" buttons into the playlist header
+ *  2. Inject "Permanently Shuffle", "Find Duplicates" + "Restore" buttons
+ *     into the playlist header
  *  3. Shuffle flow:
  *       collect tracks -> backup -> shuffle -> apply order
- *  4. Handle SPA navigation
- *  5. Support cancellation mid-operation
+ *  4. Duplicates flow:
+ *       collect tracks -> detect (exact videoId) -> review -> remove
+ *  5. Handle SPA navigation
+ *  6. Support cancellation mid-operation
  */
 
 import { logger } from '../utils/logger';
@@ -17,9 +20,15 @@ import { shuffleAndVerify } from '../utils/shuffle';
 import { apiClient } from '../api/ytMusicApi';
 import { playlistCollector } from '../playlist/collector';
 import { playlistShuffler } from '../playlist/shuffler';
+import {
+  findDuplicateGroups,
+  playlistDeduper,
+  type DuplicateGroup,
+} from '../playlist/duplicates';
 import { backupManager } from '../storage/backup';
 import { buttonInjector } from '../ui/button';
 import { ProgressModal } from '../ui/progressModal';
+import { DuplicateModal } from '../ui/duplicateModal';
 import type { PlaylistTrack } from '../api/types';
 
 // time to wait for navigation
@@ -35,7 +44,7 @@ class TrueShuffleExtension {
   private apiReady = false;
 
   async boot(): Promise<void> {
-    logger.info('YT Music True Shuffle booting...');
+    logger.info('YT Music Playlist Tools booting...');
 
     // Initialise the API client
     await this.initApi();
@@ -64,6 +73,9 @@ class TrueShuffleExtension {
 
       if (message.type === 'YTMS_SHUFFLE') {
         void this.runShuffle(playlistId);
+        sendResponse({ ok: true });
+      } else if (message.type === 'YTMS_FIND_DUPES') {
+        void this.runFindDuplicates(playlistId);
         sendResponse({ ok: true });
       } else if (message.type === 'YTMS_RESTORE') {
         void this.runRestore(playlistId);
@@ -109,6 +121,7 @@ class TrueShuffleExtension {
 
     await buttonInjector.inject(playlistId, {
       onShuffle: () => void this.runShuffle(playlistId),
+      onFindDuplicates: () => void this.runFindDuplicates(playlistId),
       onRestore: () => void this.runRestore(playlistId),
       hasBackup: () => backupManager.exists(playlistId),
     });
@@ -137,7 +150,7 @@ class TrueShuffleExtension {
     buttonInjector.setLoading(true);
 
     const modal = new ProgressModal();
-    modal.show('True Shuffle');
+    modal.show('Permanently Shuffle', 'True random playlist reorder');
 
     try {
       // Step 1: Collect tracks
@@ -194,12 +207,7 @@ class TrueShuffleExtension {
       });
 
       // Step 2: Backup
-      const playlistTitle =
-        document.querySelector(
-          'ytmusic-detail-header-renderer h2, ytmusic-responsive-header-renderer h2, .ytmusic-detail-header-renderer yt-formatted-string.title'
-        )?.textContent?.trim() ??
-        document.title.replace(' - YouTube Music', '').trim() ??
-        'Unknown Playlist';
+      const playlistTitle = this.getPlaylistTitle();
 
       await backupManager.save(playlistId, playlistTitle, tracks);
 
@@ -264,7 +272,7 @@ class TrueShuffleExtension {
       );
 
     } catch (err) {
-      this.handleOperationError(modal, err);
+      this.handleOperationError(modal, err, 'Shuffle failed');
     } finally {
       this.operationInProgress = false;
       buttonInjector.setLoading(false);
@@ -337,16 +345,218 @@ class TrueShuffleExtension {
       );
 
     } catch (err) {
-      this.handleOperationError(modal, err);
+      this.handleOperationError(modal, err, 'Restore failed');
     } finally {
       this.operationInProgress = false;
       buttonInjector.setLoading(false);
     }
   }
 
+  // Find Duplicates operation
+
+  private async runFindDuplicates(playlistId: string): Promise<void> {
+    if (this.operationInProgress) {
+      ProgressModal.toast('An operation is already in progress', 'info');
+      return;
+    }
+
+    this.operationInProgress = true;
+    buttonInjector.setDuplicatesLoading(true);
+
+    const modal = new ProgressModal();
+    modal.show('Find Duplicates', 'Detecting duplicate tracks');
+
+    try {
+      modal.update({
+        status: 'Scrolling playlist to load all tracks…',
+        progressLabel: 'Loading tracks 101+…',
+      });
+
+      playlistCollector.setProgressCallback(({ collected, phase }) => {
+        if (phase === 'scrolling') {
+          modal.update({
+            status: `Scrolling to load all tracks… (${collected - 7} loaded so far)`,
+            progressLabel: `${collected - 7} tracks visible`,
+          });
+        } else if (phase === 'extracting') {
+          modal.update({
+            status: 'Reading track data from page…',
+            progressLabel: `${collected} tracks found`,
+          });
+        } else {
+          modal.update({
+            status: '⚠️ DOM read failed! → using API fallback (first ~100 tracks only)',
+            progressLabel: `${collected} tracks`,
+          });
+        }
+      });
+
+      const tracks = await playlistCollector.collectAll(playlistId, modal.signal);
+
+      if (modal.cancelled) {
+        modal.hide();
+        ProgressModal.toast('Duplicate check cancelled', 'info');
+        return;
+      }
+
+      if (tracks.length === 0) {
+        throw new UserFacingError(
+          'Could not collect any tracks.\n\n' +
+            'Make sure:\n' +
+            '• You are on a playlist you own\n' +
+            '• The tracks have finished loading\n\n' +
+            'For large playlists, try scrolling manually first, then run Find Duplicates again.'
+        );
+      }
+
+      modal.update({
+        status: `Checking ${tracks.length} tracks for duplicates…`,
+        progress: 100,
+        progressLabel: `${tracks.length} tracks`,
+      });
+      await sleep(250);
+
+      const groups = findDuplicateGroups(tracks);
+
+      if (groups.length === 0) {
+        modal.showSuccess(
+          `No duplicates found.\n\nAll ${tracks.length} tracks have a unique video ID.`,
+          { title: 'All clear' }
+        );
+        return;
+      }
+
+      // Hand off to the interactive list modal so the user can review and
+      // choose which duplicate entries to remove.
+      modal.hide();
+      const selected = await this.presentDuplicateGroups(groups);
+
+      if (selected && selected.length > 0) {
+        await this.performRemoval(playlistId, selected, tracks);
+      } else {
+        ProgressModal.toast(
+          selected === null
+            ? 'Duplicate check cancelled — nothing removed'
+            : 'No duplicates selected — nothing removed',
+          'info'
+        );
+      }
+
+    } catch (err) {
+      this.handleOperationError(modal, err, 'Duplicate check failed');
+    } finally {
+      this.operationInProgress = false;
+      buttonInjector.setDuplicatesLoading(false);
+    }
+  }
+
+  /**
+   * Show the duplicate list modal and resolve with the entries the user chose
+   * to remove, or `null` if they cancelled.
+   */
+  private presentDuplicateGroups(
+    groups: DuplicateGroup[]
+  ): Promise<PlaylistTrack[] | null> {
+    const dupModal = new DuplicateModal();
+    return new Promise(resolve => {
+      dupModal.onConfirm = entries => {
+        dupModal.destroy();
+        resolve(entries);
+      };
+      dupModal.onCancel = () => {
+        dupModal.destroy();
+        resolve(null);
+      };
+      dupModal.show(groups);
+    });
+  }
+
+  /**
+   * Remove the selected duplicate entries. A backup of the pre-removal order
+   * is saved first so the user can restore if needed.
+   */
+  private async performRemoval(
+    playlistId: string,
+    entries: PlaylistTrack[],
+    allTracks: PlaylistTrack[]
+  ): Promise<void> {
+    const modal = new ProgressModal();
+    modal.show('Remove Duplicates', 'Removing duplicate tracks');
+
+    try {
+      modal.update({
+        status: `Saving backup of current order…`,
+        progress: 8,
+        progressLabel: `${allTracks.length} tracks`,
+      });
+      await backupManager.save(
+        playlistId,
+        this.getPlaylistTitle(),
+        allTracks
+      );
+
+      modal.update({
+        status: `Removing ${entries.length} duplicate track(s)…`,
+        progress: 12,
+        progressLabel: `0 / ${entries.length} removals`,
+      });
+
+      playlistDeduper.setProgressCallback(
+        ({ completedRemovals, totalRemovals, batchIndex, totalBatches }) => {
+          const pct = 12 + Math.round((completedRemovals / totalRemovals) * 83);
+          modal.update({
+            status: `Removing… (batch ${batchIndex}/${totalBatches})`,
+            progress: pct,
+            progressLabel: `${completedRemovals} / ${totalRemovals} removed`,
+          });
+        }
+      );
+
+      await playlistDeduper.removeDuplicates(playlistId, entries, modal.signal);
+
+      if (modal.cancelled) {
+        modal.hide();
+        ProgressModal.toast(
+          'Removal cancelled — playlist may be partially modified. Use Restore to undo.',
+          'error'
+        );
+        buttonInjector.setRestoreVisible(true);
+        return;
+      }
+
+      // Prune stale backups in the background
+      void backupManager.pruneExpired();
+
+      modal.update({
+        status: 'DONE!',
+        progress: 100,
+        progressLabel: `${entries.length} removed`,
+        canClose: true,
+      });
+
+      await sleep(400);
+      modal.showSuccess(
+        `Removed ${entries.length} duplicate track(s).\n` +
+          `A backup of the previous order was saved — use "Restore original order" to undo.`,
+        {
+          title: 'Duplicates removed',
+          onClose: () => buttonInjector.setRestoreVisible(true),
+          onRestore: () => void this.runRestore(playlistId),
+        }
+      );
+
+    } catch (err) {
+      this.handleOperationError(modal, err, 'Removal failed');
+    }
+  }
+
   // Error handling
 
-  private handleOperationError(modal: ProgressModal, err: unknown): void {
+  private handleOperationError(
+    modal: ProgressModal,
+    err: unknown,
+    errorTitle = 'Operation failed'
+  ): void {
     const isAbort =
       err instanceof DOMException && err.name === 'AbortError';
 
@@ -362,7 +572,20 @@ class TrueShuffleExtension {
         : buildErrorMessage(err);
 
     logger.error('Operation failed', err);
-    modal.showError(message);
+    modal.showError(message, { title: errorTitle });
+  }
+
+  // Playlist title helper
+
+  /** Read the current playlist title from the page, falling back to the tab. */
+  private getPlaylistTitle(): string {
+    return (
+      document.querySelector(
+        'ytmusic-detail-header-renderer h2, ytmusic-responsive-header-renderer h2, .ytmusic-detail-header-renderer yt-formatted-string.title'
+      )?.textContent?.trim() ||
+      document.title.replace(' - YouTube Music', '').trim() ||
+      'Unknown Playlist'
+    );
   }
 }
 
